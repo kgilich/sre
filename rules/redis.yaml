@@ -1,0 +1,52 @@
+# Redis and Valkey. Job: redis (redis_exporter)
+groups:
+  - name: redis
+    rules:
+      - alert: RedisDown
+        expr: redis_up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Redis {{ $labels.instance }} is not responding
+          description: The exporter runs but cannot connect.
+
+      # Silent when maxmemory is not set. A cache with an eviction policy is
+      # supposed to be full: disable this alert there and watch evictions instead.
+      - alert: RedisMemoryNearLimit
+        expr: |
+          redis_memory_used_bytes{job="redis"}
+            / (redis_memory_max_bytes{job="redis"} > 0) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis {{ $labels.instance }} uses {{ $value | humanizePercentage }} of maxmemory
+          description: With the noeviction policy, writes fail at 100%. Otherwise keys get evicted.
+
+      - alert: RedisRejectingConnections
+        expr: increase(redis_rejected_connections_total{job="redis"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis {{ $labels.instance }} rejects connections
+          description: The maxclients limit is reached. Often a connection leak in a client.
+
+      - alert: RedisReplicationBroken
+        expr: redis_master_link_up{job="redis"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Replica {{ $labels.instance }} lost its primary
+          description: It serves stale data, and a failover to it would lose writes.
+
+      - alert: RedisPersistenceFailing
+        expr: redis_rdb_last_bgsave_status{job="redis"} == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis {{ $labels.instance }} cannot save snapshots
+          description: A restart would lose data. By default Redis also refuses writes in this state.

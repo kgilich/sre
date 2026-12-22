@@ -1,0 +1,69 @@
+# Tests the generator through the example SLO file: 99.9% availability, 99% latency.
+rule_files: [../../dist/prometheus/slo-example-shop.yaml]
+evaluation_interval: 1m
+tests:
+  - name: full outage pages within minutes, before the slow alert
+    interval: 1m
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{job="shop", http_response_status_code="200"}', values: '0+600x180 108000x60'}
+      - {series: 'http_server_request_duration_seconds_count{job="shop", http_response_status_code="500"}', values: '0x180 0+600x60'}
+    promql_expr_test:
+      - expr: count by (alertname, slo) (ALERTS{alertstate="firing", slo="availability"})
+        eval_time: 179m
+        exp_samples: []
+      - expr: count by (alertname, slo) (ALERTS{alertstate="firing", slo="availability", severity="critical"})
+        eval_time: 187m
+        exp_samples:
+          - {labels: '{alertname="SLOErrorBudgetBurnFast", slo="availability"}', value: 1}
+
+  - name: 0.5% errors is a slow burn, not a page
+    interval: 1m
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{job="shop", http_response_status_code="200"}', values: '0+1990x1900'}
+      - {series: 'http_server_request_duration_seconds_count{job="shop", http_response_status_code="500"}', values: '0+10x1900'}
+      - {series: 'http_server_request_duration_seconds_bucket{job="shop", http_response_status_code="200", le="0.5"}', values: '0+1990x1900'}
+    promql_expr_test:
+      - expr: count by (alertname, slo) (ALERTS{alertstate="firing"})
+        eval_time: 30h
+        exp_samples:
+          - {labels: '{alertname="SLOErrorBudgetBurnSlow", slo="availability"}', value: 1}
+      - expr: round(slo:error_ratio:rate1h, 0.0001)
+        eval_time: 30h
+        exp_samples:
+          - {labels: '{service="shop", slo="availability"}', value: 0.005}
+          - {labels: '{service="shop", slo="latency"}', value: 0}
+
+  - name: no errors at all counts as 100%, not as missing data
+    interval: 1m
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{job="shop", http_response_status_code="200"}', values: '0+600x120'}
+      - {series: 'http_server_request_duration_seconds_bucket{job="shop", http_response_status_code="200", le="0.5"}', values: '0+600x120'}
+    promql_expr_test:
+      - expr: slo:error_budget_remaining:ratio
+        eval_time: 2h
+        exp_samples:
+          - {labels: 'slo:error_budget_remaining:ratio{service="shop", slo="availability"}', value: 1}
+          - {labels: 'slo:error_budget_remaining:ratio{service="shop", slo="latency"}', value: 1}
+      - expr: ALERTS
+        eval_time: 2h
+        exp_samples: []
+
+  - name: slow requests below min_request_rate do not page
+    interval: 1m
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{job="shop", http_response_status_code="200"}', values: '0+1x120'}
+      - {series: 'http_server_request_duration_seconds_bucket{job="shop", http_response_status_code="200", le="0.5"}', values: '0x120'}
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 2h
+        exp_samples: []
+
+  - name: a vanished SLI is reported
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: count by (alertname, slo) (ALERTS{alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - {labels: '{alertname="SLODataMissing", slo="availability"}', value: 1}
+          - {labels: '{alertname="SLODataMissing", slo="latency"}', value: 1}

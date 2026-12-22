@@ -1,0 +1,34 @@
+rule_files: [../telemetry.yaml]
+evaluation_interval: 1m
+tests:
+  - name: telemetry pipeline
+    interval: 1m
+    input_series:
+      # "dead" never delivered anything, so it has no "sent" series at all
+      - {series: 'otelcol_exporter_send_failed_spans{job="otel-collector", instance="c", exporter="dead"}', values: '0+10x60'}
+      - {series: 'otelcol_exporter_send_failed_spans{job="otel-collector", instance="c", exporter="ok"}', values: '0x60'}
+      - {series: 'otelcol_exporter_sent_spans{job="otel-collector", instance="c", exporter="ok"}', values: '0+10x60'}
+      # a Collector that adds the _total suffix
+      - {series: 'otelcol_exporter_send_failed_log_records_total{job="otel-collector", instance="d", exporter="flaky"}', values: '0+10x60'}
+      - {series: 'otelcol_exporter_sent_log_records_total{job="otel-collector", instance="d", exporter="flaky"}', values: '0+90x60'}
+      - {series: 'otelcol_exporter_enqueue_failed_metric_points{job="otel-collector", instance="c", exporter="full"}', values: '0+10x60'}
+      - {series: 'otelcol_exporter_queue_size{job="otel-collector", instance="c", exporter="full"}', values: '950x60'}
+      - {series: 'otelcol_exporter_queue_capacity{job="otel-collector", instance="c", exporter="full"}', values: '1000x60'}
+      - {series: 'otelcol_receiver_refused_spans{job="otel-collector", instance="c", receiver="otlp"}', values: '0+10x60'}
+      - {series: 'loki_request_duration_seconds_count{job="loki", route="push", status_code="500"}', values: '0+10x60'}
+      - {series: 'loki_request_duration_seconds_count{job="loki", route="push", status_code="204"}', values: '0+90x60'}
+      - {series: 'loki_request_duration_seconds_count{job="loki", route="query", status_code="200"}', values: '0+90x60'}
+      - {series: 'loki_discarded_samples_total{job="loki", tenant="a", reason="rate_limited"}', values: '0+10x60'}
+      - {series: 'tempo_discarded_spans_total{job="tempo", tenant="a", reason="trace_too_large"}', values: '0+10x60'}
+    promql_expr_test:
+      - expr: count by (alertname, exporter, receiver, signal, route, reason) (ALERTS{alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - {labels: '{alertname="OtelCollectorExportFailing", exporter="dead", signal="traces"}', value: 1}
+          - {labels: '{alertname="OtelCollectorExportFailing", exporter="flaky", signal="logs"}', value: 1}
+          - {labels: '{alertname="OtelCollectorDroppingData", exporter="full", signal="metrics"}', value: 1}
+          - {labels: '{alertname="OtelCollectorQueueFilling", exporter="full"}', value: 1}
+          - {labels: '{alertname="OtelCollectorRefusingData", receiver="otlp", signal="traces"}', value: 1}
+          - {labels: '{alertname="LokiRequestErrors", route="push"}', value: 1}
+          - {labels: '{alertname="LokiDiscardingLogs", reason="rate_limited"}', value: 1}
+          - {labels: '{alertname="TempoDiscardingSpans", reason="trace_too_large"}', value: 1}

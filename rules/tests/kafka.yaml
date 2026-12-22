@@ -1,0 +1,33 @@
+rule_files: [../kafka.yaml]
+evaluation_interval: 1m
+tests:
+  - name: kafka
+    interval: 1m
+    input_series:
+      - {series: 'kafka_brokers{job="kafka"}', values: '3x30 2x90'}
+      # t-half: 1 of 2 partitions has a leader. t-dead: none has. t-ok: all have.
+      - {series: 'kafka_topic_partitions{job="kafka", topic="t-half"}', values: '2x120'}
+      - {series: 'kafka_topic_partition_leader{job="kafka", topic="t-half", partition="0"}', values: '1x120'}
+      - {series: 'kafka_topic_partitions{job="kafka", topic="t-dead"}', values: '3x120'}
+      - {series: 'kafka_topic_partitions{job="kafka", topic="t-ok"}', values: '1x120'}
+      - {series: 'kafka_topic_partition_leader{job="kafka", topic="t-ok", partition="0"}', values: '0x120'}
+      - {series: 'kafka_topic_partition_under_replicated_partition{job="kafka", topic="t-half", partition="0"}', values: '1x120'}
+      - {series: 'kafka_topic_partition_under_replicated_partition{job="kafka", topic="t-ok", partition="0"}', values: '0x120'}
+      - {series: 'kafka_consumergroup_lag{job="kafka", consumergroup="stalled", topic="t-ok", partition="0"}', values: '100+10x120'}
+      - {series: 'kafka_consumergroup_current_offset{job="kafka", consumergroup="stalled", topic="t-ok", partition="0"}', values: '500x120'}
+      - {series: 'kafka_consumergroup_lag{job="kafka", consumergroup="slow", topic="t-ok", partition="0"}', values: '2000+10x120'}
+      - {series: 'kafka_consumergroup_current_offset{job="kafka", consumergroup="slow", topic="t-ok", partition="0"}', values: '500+5x120'}
+      - {series: 'kafka_consumergroup_lag{job="kafka", consumergroup="catching-up", topic="t-ok", partition="0"}', values: '90000-10x120'}
+      - {series: 'kafka_consumergroup_current_offset{job="kafka", consumergroup="catching-up", topic="t-ok", partition="0"}', values: '500+50x120'}
+      - {series: 'kafka_consumergroup_lag{job="kafka", consumergroup="idle", topic="t-ok", partition="0"}', values: '0x120'}
+      - {series: 'kafka_consumergroup_current_offset{job="kafka", consumergroup="idle", topic="t-ok", partition="0"}', values: '500x120'}
+    promql_expr_test:
+      - expr: sum by (alertname, topic, consumergroup) (ALERTS{alertstate="firing"})
+        eval_time: 100m
+        exp_samples:
+          - {labels: '{alertname="KafkaBrokerMissing"}', value: 1}
+          - {labels: '{alertname="KafkaPartitionsWithoutLeader", topic="t-half"}', value: 1}
+          - {labels: '{alertname="KafkaPartitionsWithoutLeader", topic="t-dead"}', value: 1}
+          - {labels: '{alertname="KafkaUnderReplicatedPartitions", topic="t-half"}', value: 1}
+          - {labels: '{alertname="KafkaConsumerStalled", topic="t-ok", consumergroup="stalled"}', value: 1}
+          - {labels: '{alertname="KafkaConsumerLagGrowing", topic="t-ok", consumergroup="slow"}', value: 1}

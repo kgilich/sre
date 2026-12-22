@@ -1,0 +1,6 @@
+{
+  "name": "sre-toolkit",
+  "version": "0.1.0",
+  "description": "SRE skills for alerts, PromQL, SLOs, Grafana dashboards, incidents and postmortems, with tested Prometheus rules and dashboards",
+  "keywords": ["sre", "prometheus", "grafana", "alertmanager", "slo", "observability", "incident-response"]
+}

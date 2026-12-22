@@ -1,0 +1,33 @@
+# Example SLOs for the demo service in stack/. Copy this file for your own service.
+# The metric is the OpenTelemetry semantic convention http.server.request.duration.
+# Format and guidance: docs/slo.md
+service: shop
+
+# Added to every alert of this service.
+labels:
+  team: example
+
+slos:
+  - name: availability
+    description: Requests that do not end in a server error.
+    objective: 99.9
+    window: 30d
+    sli:
+      # Client errors (4xx) do not count: they are usually not the service's fault.
+      errors: |
+        sum(rate(http_server_request_duration_seconds_count{job="shop", http_response_status_code=~"5.."}[$window]))
+      total: |
+        sum(rate(http_server_request_duration_seconds_count{job="shop"}[$window]))
+
+  - name: latency
+    description: Successful requests answered within 500 ms.
+    objective: 99
+    window: 30d
+    sli:
+      # The threshold must be an exact histogram bucket boundary.
+      good: |
+        sum(rate(http_server_request_duration_seconds_bucket{job="shop", http_response_status_code!~"5..", le="0.5"}[$window]))
+      total: |
+        sum(rate(http_server_request_duration_seconds_count{job="shop", http_response_status_code!~"5.."}[$window]))
+    # Below this many requests per second, a handful of slow requests would page.
+    min_request_rate: 0.05

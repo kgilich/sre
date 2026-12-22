@@ -1,0 +1,51 @@
+rule_files: [../prometheus.yaml]
+evaluation_interval: 1m
+tests:
+  - name: meta-monitoring detects a broken pipeline
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api", instance="a"}', values: '0x60'}
+      - {series: 'up{job="api", instance="b"}', values: '1x60'}
+      - {series: 'up{job="healthy", instance="a"}', values: '1x60'}
+      - {series: 'prometheus_config_last_reload_successful{job="prometheus", instance="bad"}', values: '0x60'}
+      - {series: 'prometheus_config_last_reload_successful{job="prometheus", instance="good"}', values: '1x60'}
+      - {series: 'prometheus_rule_evaluation_failures_total{job="prometheus", instance="bad", rule_group="g"}', values: '0+1x60'}
+      - {series: 'prometheus_rule_evaluation_failures_total{job="prometheus", instance="good", rule_group="g"}', values: '5x60'}
+      - {series: 'prometheus_rule_group_iterations_missed_total{job="prometheus", instance="bad", rule_group="g"}', values: '0+1x60'}
+      - {series: 'prometheus_notifications_dropped_total{job="prometheus", instance="bad"}', values: '0+1x60'}
+      - {series: 'prometheus_target_scrapes_exceeded_sample_limit_total{job="prometheus", instance="bad"}', values: '0+1x60'}
+      - {series: 'prometheus_remote_storage_queue_highest_timestamp_seconds{job="prometheus", instance="bad", url="u"}', values: '1000+60x60'}
+      - {series: 'prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="prometheus", instance="bad", url="u"}', values: '500+60x60'}
+      - {series: 'prometheus_remote_storage_queue_highest_timestamp_seconds{job="prometheus", instance="good", url="u"}', values: '1000+60x60'}
+      - {series: 'prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="prometheus", instance="good", url="u"}', values: '995+60x60'}
+      - {series: 'alertmanager_config_last_reload_successful{job="alertmanager", instance="bad"}', values: '0x60'}
+      - {series: 'alertmanager_notifications_failed_total{job="alertmanager", integration="slack", reason="serverError"}', values: '0+1x60'}
+      - {series: 'alertmanager_notifications_total{job="alertmanager", integration="slack"}', values: '0+10x60'}
+      - {series: 'alertmanager_notifications_failed_total{job="alertmanager", integration="email", reason="serverError"}', values: '0x60'}
+      - {series: 'alertmanager_notifications_total{job="alertmanager", integration="email"}', values: '0+10x60'}
+    promql_expr_test:
+      - expr: count by (alertname, job, instance, integration) (ALERTS{alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - {labels: '{alertname="Watchdog"}', value: 1}
+          - {labels: '{alertname="TargetDown", job="api"}', value: 1}
+          - {labels: '{alertname="PrometheusConfigReloadFailed", job="prometheus", instance="bad"}', value: 1}
+          - {labels: '{alertname="PrometheusRuleFailures", job="prometheus", instance="bad"}', value: 1}
+          - {labels: '{alertname="PrometheusRuleGroupLagging", job="prometheus", instance="bad"}', value: 1}
+          - {labels: '{alertname="PrometheusNotificationsDropped", job="prometheus", instance="bad"}', value: 1}
+          - {labels: '{alertname="PrometheusSampleLimitHit", job="prometheus", instance="bad"}', value: 1}
+          - {labels: '{alertname="PrometheusRemoteWriteBehind", job="prometheus", instance="bad"}', value: 1}
+          - {labels: '{alertname="AlertmanagerConfigReloadFailed", job="alertmanager", instance="bad"}', value: 1}
+          - {labels: '{alertname="AlertmanagerNotificationsFailing", integration="slack"}', value: 1}
+
+  - name: series growth compares with yesterday
+    interval: 5m
+    input_series:
+      - {series: 'prometheus_tsdb_head_series{job="prometheus", instance="bad"}', values: '200000x288 400000x40'}
+      - {series: 'prometheus_tsdb_head_series{job="prometheus", instance="good"}', values: '200000x288 220000x40'}
+      - {series: 'prometheus_tsdb_head_series{job="prometheus", instance="small"}', values: '1000x288 9000x40'}
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing", alertname!="Watchdog"})
+        eval_time: 26h
+        exp_samples:
+          - {labels: '{alertname="PrometheusSeriesGrowth", instance="bad"}', value: 1}

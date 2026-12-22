@@ -1,0 +1,43 @@
+# Adapt the toolkit to your environment here, then run:
+#
+#   uv run python -m sretools build
+#
+# Prefer this file over editing rules/ directly: it keeps upstream updates easy to merge.
+
+# Added to every alert as runbook_url. Point it at wherever you host runbooks/.
+#   {file}    runbook file, for example host
+#   {anchor}  lower-case alert name, for example hostoomkill
+# GitHub example: https://github.com/<org>/<repo>/blob/main/runbooks/{file}.md#{anchor}
+runbook_url: https://runbooks.example.com/{file}.md#{anchor}
+
+# Scrape job names used here -> job names in your Prometheus.
+# Applies to rules and dashboards. `python -m sretools audit` finds mismatches.
+jobs: {}
+#   node: node-exporter
+#   blackbox: blackbox-exporter
+
+# Alerts you do not want at all.
+disabled_alerts: []
+#   - RedisMemoryNearLimit
+
+# Per-alert changes. Allowed keys: for, expr, labels, annotations.
+overrides: {}
+#   KubeDeploymentUnavailable:
+#     for: 10m
+#     labels:
+#       severity: warning
+
+# Labels added to every alert, for example to route by team.
+alert_labels: {}
+#   team: platform
+
+# Metadata of the generated Kubernetes objects.
+kubernetes:
+  namespace: monitoring
+  # Must match ruleSelector of your Prometheus resource.
+  # kube-prometheus-stack selects on `release: <helm release name>` by default.
+  rule_labels:
+    release: kube-prometheus-stack
+  # Must match the Grafana dashboard sidecar.
+  dashboard_labels:
+    grafana_dashboard: "1"

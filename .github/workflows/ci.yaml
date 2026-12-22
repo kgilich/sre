@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROMETHEUS_VERSION: 3.17.0
+  ALERTMANAGER_VERSION: 0.35.1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install promtool and amtool
+        run: |
+          install_tool() { # project, version, tool
+            archive="$1-$2.linux-amd64.tar.gz"
+            base="https://github.com/prometheus/$1/releases/download/v$2"
+            curl -sSfLO "$base/$archive"
+            curl -sSfL "$base/sha256sums.txt" | grep " $archive\$" | sha256sum --check
+            tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP" "$1-$2.linux-amd64/$3"
+            rm "$archive"
+          }
+          install_tool prometheus "$PROMETHEUS_VERSION" promtool
+          install_tool alertmanager "$ALERTMANAGER_VERSION" amtool
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: uv run --locked python -m sretools check --require-tools
+      - name: Render Kubernetes manifests
+        run: kubectl kustomize dist/ > /dev/null
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: docker compose -f stack/compose.yaml up -d --quiet-pull
+      - run: uv run --locked python stack/smoke_test.py
+      - if: failure()
+        run: docker compose -f stack/compose.yaml ps -a && docker compose -f stack/compose.yaml logs --tail 60

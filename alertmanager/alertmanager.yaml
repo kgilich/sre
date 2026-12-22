@@ -1,0 +1,103 @@
+# Alertmanager routing. A starting point: replace the receivers with your own.
+#
+# Severity decides the channel, and nothing else does:
+#   critical  page       somebody must act now, day or night
+#   warning   ticket     somebody must act within working days
+#   info      nowhere    context for dashboards, never a notification
+#   none      heartbeat  the Watchdog alert
+#
+# Check changes:  amtool check-config alertmanager/alertmanager.yaml
+# Test routes:    amtool config routes test --config.file=alertmanager/alertmanager.yaml severity=critical
+
+global:
+  resolve_timeout: 5m
+
+templates:
+  - templates/*.tmpl
+
+route:
+  # Unknown severities land where people will see them, instead of vanishing.
+  receiver: ticket
+  # One notification per problem, not one per pod or host.
+  group_by: [alertname, cluster, namespace, service]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: [alertname = Watchdog]
+      receiver: heartbeat
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
+    - matchers: [severity = critical]
+      receiver: page
+      group_wait: 10s
+      repeat_interval: 4h
+    - matchers: [severity = warning]
+      receiver: ticket
+      # active_time_intervals: [working-hours]
+    - matchers: [severity = info]
+      receiver: "null"
+    # Route by team, with toolkit.yaml alert_labels or `labels` in slo/*.yaml:
+    # - matchers: [team = payments]
+    #   receiver: payments
+
+# Hide a symptom's milder or derived form while the main alert fires.
+# Always pair specific alerts. A generic "critical inhibits warning" rule is a trap:
+# labels in `equal` that are missing on both sides count as equal, so it hides unrelated alerts.
+inhibit_rules:
+  - source_matchers: [alertname = SLOErrorBudgetBurnFast]
+    target_matchers: [alertname = SLOErrorBudgetBurnSlow]
+    equal: [service, slo]
+  - source_matchers: [alertname = HostFilesystemAlmostFull]
+    target_matchers: [alertname = HostFilesystemFillingUp]
+    equal: [cluster, instance, mountpoint]
+  - source_matchers: [alertname = KubePersistentVolumeAlmostFull]
+    target_matchers: [alertname = KubePersistentVolumeFillingUp]
+    equal: [cluster, namespace, persistentvolumeclaim]
+  - source_matchers: [alertname = KubeDeploymentUnavailable]
+    target_matchers: ['alertname =~ "KubeDeploymentReplicasMismatch|KubeDeploymentRolloutStuck"']
+    equal: [cluster, namespace, deployment]
+  - source_matchers: [alertname = KafkaPartitionsWithoutLeader]
+    target_matchers: [alertname = KafkaUnderReplicatedPartitions]
+    equal: [cluster, topic]
+  - source_matchers: [alertname = OtelCollectorDroppingData]
+    target_matchers: ['alertname =~ "OtelCollectorExportFailing|OtelCollectorQueueFilling"']
+    equal: [cluster, exporter]
+
+time_intervals:
+  # UTC unless you add `location: Europe/London` or similar next to `times`.
+  - name: working-hours
+    time_intervals:
+      - weekdays: ["monday:friday"]
+        times: [{start_time: "08:00", end_time: "17:00"}]
+
+# Keep credentials out of this file. Alertmanager reads them from files:
+# routing_key_file, api_url_file, url_file, ...
+receivers:
+  - name: "null"
+
+  - name: page
+    webhook_configs:
+      - url: http://alert-receiver.example.com/page
+    # pagerduty_configs:
+    #   - routing_key_file: /etc/alertmanager/secrets/pagerduty
+    #     description: '{{ template "toolkit.title" . }}'
+    #     details: {details: '{{ template "toolkit.text" . }}'}
+
+  - name: ticket
+    webhook_configs:
+      - url: http://alert-receiver.example.com/ticket
+    # slack_configs:
+    #   - api_url_file: /etc/alertmanager/secrets/slack
+    #     channel: "#alerts"
+    #     send_resolved: true
+    #     title: '{{ template "toolkit.title" . }}'
+    #     text: '{{ template "toolkit.text" . }}'
+
+  # An external service that raises the alarm when this stops arriving.
+  # It must not run on the infrastructure it watches.
+  - name: heartbeat
+    webhook_configs:
+      - url: http://alert-receiver.example.com/heartbeat
+        send_resolved: false

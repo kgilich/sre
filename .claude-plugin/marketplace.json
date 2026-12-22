@@ -1,0 +1,11 @@
+{
+  "name": "sre-toolkit",
+  "owner": { "name": "SRE toolkit maintainers" },
+  "plugins": [
+    {
+      "name": "sre-toolkit",
+      "source": "./",
+      "description": "SRE skills for alerts, PromQL, SLOs, Grafana dashboards, incidents and postmortems"
+    }
+  ]
+}

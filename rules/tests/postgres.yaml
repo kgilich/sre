@@ -1,0 +1,36 @@
+rule_files: [../postgres.yaml]
+evaluation_interval: 1m
+tests:
+  - name: postgres
+    interval: 1m
+    input_series:
+      - {series: 'pg_up{job="postgres", instance="bad"}', values: '0x60'}
+      - {series: 'pg_up{job="postgres", instance="good"}', values: '1x60'}
+      - {series: 'pg_stat_activity_count{job="postgres", instance="bad", datname="app", state="active"}', values: '50x60'}
+      - {series: 'pg_stat_activity_count{job="postgres", instance="bad", datname="app", state="idle"}', values: '45x60'}
+      - {series: 'pg_settings_max_connections{job="postgres", instance="bad"}', values: '100x60'}
+      - {series: 'pg_stat_activity_count{job="postgres", instance="good", datname="app", state="active"}', values: '50x60'}
+      - {series: 'pg_settings_max_connections{job="postgres", instance="good"}', values: '100x60'}
+      - {series: 'pg_replication_lag_seconds{job="postgres", instance="bad"}', values: '300x60'}
+      - {series: 'pg_replication_is_replica{job="postgres", instance="bad"}', values: '1x60'}
+      - {series: 'pg_replication_lag_seconds{job="postgres", instance="good"}', values: '300x60'}
+      - {series: 'pg_replication_is_replica{job="postgres", instance="good"}', values: '0x60'}
+      - {series: 'pg_replication_slots_pg_wal_lsn_diff{job="postgres", instance="bad", slot_name="old"}', values: '2e10x60'}
+      - {series: 'pg_replication_slots_pg_wal_lsn_diff{job="postgres", instance="good", slot_name="used"}', values: '1e6x60'}
+      - {series: 'pg_stat_activity_max_tx_duration{job="postgres", instance="bad", datname="app", state="idle in transaction"}', values: '7200x60'}
+      - {series: 'pg_stat_activity_max_tx_duration{job="postgres", instance="good", datname="app", state="idle"}', values: '7200x60'}
+      - {series: 'pg_database_wraparound_age_datfrozenxid{job="postgres", instance="bad", datname="app"}', values: '1.5e9x60'}
+      - {series: 'pg_database_wraparound_age_datfrozenxid{job="postgres", instance="good", datname="app"}', values: '1.5e8x60'}
+      - {series: 'pg_stat_database_deadlocks{job="postgres", instance="bad", datname="app"}', values: '0+2x60'}
+      - {series: 'pg_stat_database_deadlocks{job="postgres", instance="good", datname="app"}', values: '3x60'}
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - {labels: '{alertname="PostgresDown", instance="bad"}', value: 1}
+          - {labels: '{alertname="PostgresConnectionsNearLimit", instance="bad"}', value: 1}
+          - {labels: '{alertname="PostgresReplicationLagHigh", instance="bad"}', value: 1}
+          - {labels: '{alertname="PostgresReplicationSlotRetainingWAL", instance="bad"}', value: 1}
+          - {labels: '{alertname="PostgresLongTransaction", instance="bad"}', value: 1}
+          - {labels: '{alertname="PostgresWraparoundRisk", instance="bad"}', value: 1}
+          - {labels: '{alertname="PostgresDeadlocks", instance="bad"}', value: 1}

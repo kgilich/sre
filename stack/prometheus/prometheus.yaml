@@ -1,0 +1,45 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    prometheus: demo
+
+rule_files:
+  - /etc/prometheus/rules/*.yaml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+scrape_configs:
+  # The stack itself: real metrics
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]
+  - job_name: alertmanager
+    static_configs: [{targets: ["alertmanager:9093"]}]
+  - job_name: grafana
+    static_configs: [{targets: ["grafana:3000"]}]
+  - job_name: loki
+    static_configs: [{targets: ["loki:3100"]}]
+  - job_name: tempo
+    static_configs: [{targets: ["tempo:3200"]}]
+  - job_name: otel-collector
+    static_configs: [{targets: ["otel-collector:8888"]}]
+  - job_name: shop
+    static_configs: [{targets: ["shop:8080"]}]
+
+  # Simulated infrastructure. honor_labels keeps the instance labels the simulator sets.
+  - &simulated
+    job_name: node
+    honor_labels: true
+    metrics_path: /metrics/node
+    static_configs: [{targets: ["simulator:9100"]}]
+  - {<<: *simulated, job_name: kube-state-metrics, metrics_path: /metrics/kube-state-metrics}
+  - {<<: *simulated, job_name: kubelet, metrics_path: /metrics/kubelet}
+  - {<<: *simulated, job_name: apiserver, metrics_path: /metrics/apiserver}
+  - {<<: *simulated, job_name: postgres, metrics_path: /metrics/postgres}
+  - {<<: *simulated, job_name: redis, metrics_path: /metrics/redis}
+  - {<<: *simulated, job_name: kafka, metrics_path: /metrics/kafka}
+  - {<<: *simulated, job_name: nginx, metrics_path: /metrics/nginx}
+  - {<<: *simulated, job_name: blackbox, metrics_path: /metrics/blackbox}

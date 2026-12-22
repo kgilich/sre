@@ -1,0 +1,17 @@
+{{ define "toolkit.title" -}}
+[{{ if eq .Status "firing" }}{{ .CommonLabels.severity | toUpper }}{{ else }}RESOLVED{{ end }}] {{ .GroupLabels.alertname }}{{ if gt (len .Alerts) 1 }} ({{ len .Alerts }}){{ end }}
+{{- with .CommonLabels.cluster }} in {{ . }}{{ end }}
+{{- end }}
+
+{{ define "toolkit.text" -}}
+{{ range $i, $alert := .Alerts }}{{ if lt $i 10 -}}
+- {{ $alert.Annotations.summary }}
+{{ end }}{{ end -}}
+{{ if gt (len .Alerts) 10 }}...and more, see Alertmanager.
+{{ end -}}
+{{ with (index .Alerts 0).Annotations }}
+{{ .description }}
+{{ with .runbook_url }}Runbook: {{ . }}
+{{ end }}{{ end -}}
+Alerts: {{ .ExternalURL }}
+{{- end }}

@@ -1,0 +1,28 @@
+rule_files: [../redis.yaml]
+evaluation_interval: 1m
+tests:
+  - name: redis
+    interval: 1m
+    input_series:
+      - {series: 'redis_up{job="redis", instance="bad"}', values: '0x60'}
+      - {series: 'redis_up{job="redis", instance="good"}', values: '1x60'}
+      - {series: 'redis_memory_used_bytes{job="redis", instance="bad"}', values: '95x60'}
+      - {series: 'redis_memory_max_bytes{job="redis", instance="bad"}', values: '100x60'}
+      # maxmemory 0 means no limit
+      - {series: 'redis_memory_used_bytes{job="redis", instance="nolimit"}', values: '95x60'}
+      - {series: 'redis_memory_max_bytes{job="redis", instance="nolimit"}', values: '0x60'}
+      - {series: 'redis_rejected_connections_total{job="redis", instance="bad"}', values: '0+1x60'}
+      - {series: 'redis_rejected_connections_total{job="redis", instance="good"}', values: '4x60'}
+      - {series: 'redis_master_link_up{job="redis", instance="bad"}', values: '0x60'}
+      - {series: 'redis_master_link_up{job="redis", instance="good"}', values: '1x60'}
+      - {series: 'redis_rdb_last_bgsave_status{job="redis", instance="bad"}', values: '0x60'}
+      - {series: 'redis_rdb_last_bgsave_status{job="redis", instance="good"}', values: '1x60'}
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - {labels: '{alertname="RedisDown", instance="bad"}', value: 1}
+          - {labels: '{alertname="RedisMemoryNearLimit", instance="bad"}', value: 1}
+          - {labels: '{alertname="RedisRejectingConnections", instance="bad"}', value: 1}
+          - {labels: '{alertname="RedisReplicationBroken", instance="bad"}', value: 1}
+          - {labels: '{alertname="RedisPersistenceFailing", instance="bad"}', value: 1}
