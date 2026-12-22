@@ -1,0 +1,19 @@
+rule_files: [../probes.yaml]
+evaluation_interval: 1m
+tests:
+  - name: probes and certificates
+    interval: 1m
+    input_series:
+      - {series: 'probe_success{job="blackbox", instance="down"}', values: '0x90'}
+      - {series: 'probe_success{job="blackbox", instance="blip"}', values: '1x85 0 1x5'}
+      # 864000s is 10 days, 86400s is 1 day, 5184000s is 60 days
+      - {series: 'probe_ssl_earliest_cert_expiry{job="blackbox", instance="soon"}', values: '864000x90'}
+      - {series: 'probe_ssl_earliest_cert_expiry{job="blackbox", instance="imminent"}', values: '86400x90'}
+      - {series: 'probe_ssl_earliest_cert_expiry{job="blackbox", instance="renewed"}', values: '5184000x90'}
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing"})
+        eval_time: 88m
+        exp_samples:
+          - {labels: '{alertname="ProbeFailing", instance="down"}', value: 1}
+          - {labels: '{alertname="TLSCertificateExpiringSoon", instance="soon"}', value: 1}
+          - {labels: '{alertname="TLSCertificateExpiryImminent", instance="imminent"}', value: 1}

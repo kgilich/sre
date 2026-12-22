@@ -1,0 +1,120 @@
+# Meta-monitoring: is the thing that watches everything else working?
+# Jobs: prometheus, alertmanager
+groups:
+  - name: prometheus
+    rules:
+      # Always fires. Route it to an external dead man's switch: if the heartbeat
+      # stops, the alerting pipeline itself is broken. See docs/alerting.md.
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: Alerting pipeline heartbeat
+          description: This alert always fires. Its absence means alerts are not being delivered.
+
+      - alert: TargetDown
+        expr: |
+          100 * count by (cluster, job) (up == 0)
+            / count by (cluster, job) (up)
+          > 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $value | printf "%.0f" }}% of {{ $labels.job }} targets are down'
+          description: Prometheus cannot scrape these targets, so alerts that depend on them are blind.
+
+      - alert: PrometheusConfigReloadFailed
+        expr: max_over_time(prometheus_config_last_reload_successful{job="prometheus"}[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus {{ $labels.instance }} is running an outdated configuration
+          description: The last configuration reload failed. New targets and rules are not active, and a restart would fail.
+
+      - alert: PrometheusRuleFailures
+        expr: increase(prometheus_rule_evaluation_failures_total{job="prometheus"}[5m]) > 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus {{ $labels.instance }} fails to evaluate rules
+          description: Rule group {{ $labels.rule_group }} is failing, so some alerts cannot fire.
+
+      - alert: PrometheusRuleGroupLagging
+        expr: increase(prometheus_rule_group_iterations_missed_total{job="prometheus"}[5m]) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus {{ $labels.instance }} skips rule evaluations
+          description: Rule group {{ $labels.rule_group }} takes longer to evaluate than its interval.
+
+      - alert: PrometheusNotificationsDropped
+        expr: rate(prometheus_notifications_dropped_total{job="prometheus"}[5m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus {{ $labels.instance }} drops alert notifications
+          description: Some alerts are not reaching Alertmanager.
+
+      - alert: PrometheusSeriesGrowth
+        expr: |
+          prometheus_tsdb_head_series{job="prometheus"}
+            > 1.5 * (prometheus_tsdb_head_series{job="prometheus"} offset 1d)
+          and prometheus_tsdb_head_series{job="prometheus"} > 100000
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: Active series on {{ $labels.instance }} grew by more than 50% in a day
+          description: '{{ $value | humanize }} active series. Usually a new high-cardinality label; left alone it ends in an OOM kill.'
+
+      - alert: PrometheusSampleLimitHit
+        expr: increase(prometheus_target_scrapes_exceeded_sample_limit_total{job="prometheus"}[5m]) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus {{ $labels.instance }} rejects scrapes over sample_limit
+          description: The affected targets are dropped entirely, not truncated.
+
+      # Metric name as of Prometheus 3.x. Older releases need
+      # prometheus_remote_storage_highest_timestamp_in_seconds instead.
+      - alert: PrometheusRemoteWriteBehind
+        expr: |
+          max_over_time(prometheus_remote_storage_queue_highest_timestamp_seconds{job="prometheus"}[5m])
+            - max_over_time(prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="prometheus"}[5m])
+          > 120
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Remote write from {{ $labels.instance }} is {{ $value | humanizeDuration }} behind
+          description: Long-term storage at {{ $labels.url }} is missing recent data. Data is lost if the lag exceeds WAL retention (about 2h).
+
+  - name: alertmanager
+    rules:
+      - alert: AlertmanagerConfigReloadFailed
+        expr: max_over_time(alertmanager_config_last_reload_successful{job="alertmanager"}[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Alertmanager {{ $labels.instance }} is running an outdated configuration
+          description: The last reload failed. Routing changes are not active, and a restart would fail.
+
+      - alert: AlertmanagerNotificationsFailing
+        expr: |
+          sum by (cluster, integration) (rate(alertmanager_notifications_failed_total{job="alertmanager"}[15m]))
+            / sum by (cluster, integration) (rate(alertmanager_notifications_total{job="alertmanager"}[15m]))
+          > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of {{ $labels.integration }} notifications fail'
+          description: People are not being told about alerts sent through {{ $labels.integration }}.

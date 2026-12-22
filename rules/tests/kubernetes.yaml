@@ -1,0 +1,110 @@
+rule_files: [../kubernetes.yaml]
+evaluation_interval: 1m
+tests:
+  - name: workloads and cluster
+    interval: 1m
+    input_series:
+      - {series: 'kube_pod_container_status_waiting_reason{job="kube-state-metrics", namespace="n", pod="crash", container="c", reason="CrashLoopBackOff"}', values: '1x90'}
+      - {series: 'kube_pod_container_status_waiting_reason{job="kube-state-metrics", namespace="n", pod="image", container="c", reason="ImagePullBackOff"}', values: '1x90'}
+      - {series: 'kube_pod_container_status_waiting_reason{job="kube-state-metrics", namespace="n", pod="starting", container="c", reason="ContainerCreating"}', values: '1x90'}
+      - {series: 'kube_pod_status_phase{job="kube-state-metrics", namespace="n", pod="pending", phase="Pending"}', values: '1x90'}
+      - {series: 'kube_pod_status_phase{job="kube-state-metrics", namespace="n", pod="ok", phase="Pending"}', values: '0x90'}
+      - {series: 'kube_deployment_spec_replicas{job="kube-state-metrics", namespace="n", deployment="down"}', values: '2x90'}
+      - {series: 'kube_deployment_status_replicas_available{job="kube-state-metrics", namespace="n", deployment="down"}', values: '0x90'}
+      - {series: 'kube_deployment_status_replicas_updated{job="kube-state-metrics", namespace="n", deployment="down"}', values: '2x90'}
+      - {series: 'kube_deployment_spec_replicas{job="kube-state-metrics", namespace="n", deployment="partial"}', values: '3x90'}
+      - {series: 'kube_deployment_status_replicas_available{job="kube-state-metrics", namespace="n", deployment="partial"}', values: '2x90'}
+      - {series: 'kube_deployment_status_replicas_updated{job="kube-state-metrics", namespace="n", deployment="partial"}', values: '3x90'}
+      - {series: 'kube_deployment_spec_replicas{job="kube-state-metrics", namespace="n", deployment="ok"}', values: '3x90'}
+      - {series: 'kube_deployment_status_replicas_available{job="kube-state-metrics", namespace="n", deployment="ok"}', values: '3x90'}
+      - {series: 'kube_deployment_status_replicas_updated{job="kube-state-metrics", namespace="n", deployment="ok"}', values: '3x90'}
+      - {series: 'kube_deployment_spec_replicas{job="kube-state-metrics", namespace="n", deployment="scaled-to-zero"}', values: '0x90'}
+      - {series: 'kube_deployment_status_replicas_available{job="kube-state-metrics", namespace="n", deployment="scaled-to-zero"}', values: '0x90'}
+      - {series: 'kube_deployment_status_replicas_updated{job="kube-state-metrics", namespace="n", deployment="scaled-to-zero"}', values: '0x90'}
+      - {series: 'kube_deployment_status_condition{job="kube-state-metrics", namespace="n", deployment="stuck", condition="Progressing", status="false"}', values: '1x90'}
+      - {series: 'kube_deployment_status_condition{job="kube-state-metrics", namespace="n", deployment="ok", condition="Progressing", status="false"}', values: '0x90'}
+      - {series: 'kube_statefulset_replicas{job="kube-state-metrics", namespace="n", statefulset="db"}', values: '3x90'}
+      - {series: 'kube_statefulset_status_replicas_ready{job="kube-state-metrics", namespace="n", statefulset="db"}', values: '2x90'}
+      - {series: 'kube_statefulset_status_replicas_updated{job="kube-state-metrics", namespace="n", statefulset="db"}', values: '3x90'}
+      - {series: 'kube_statefulset_replicas{job="kube-state-metrics", namespace="n", statefulset="ok"}', values: '3x90'}
+      - {series: 'kube_statefulset_status_replicas_ready{job="kube-state-metrics", namespace="n", statefulset="ok"}', values: '3x90'}
+      - {series: 'kube_statefulset_status_replicas_updated{job="kube-state-metrics", namespace="n", statefulset="ok"}', values: '3x90'}
+      - {series: 'kube_daemonset_status_desired_number_scheduled{job="kube-state-metrics", namespace="n", daemonset="agent"}', values: '5x90'}
+      - {series: 'kube_daemonset_status_number_available{job="kube-state-metrics", namespace="n", daemonset="agent"}', values: '4x90'}
+      - {series: 'kube_daemonset_status_updated_number_scheduled{job="kube-state-metrics", namespace="n", daemonset="agent"}', values: '5x90'}
+      - {series: 'kube_daemonset_status_desired_number_scheduled{job="kube-state-metrics", namespace="n", daemonset="ok"}', values: '5x90'}
+      - {series: 'kube_daemonset_status_number_available{job="kube-state-metrics", namespace="n", daemonset="ok"}', values: '5x90'}
+      - {series: 'kube_daemonset_status_updated_number_scheduled{job="kube-state-metrics", namespace="n", daemonset="ok"}', values: '5x90'}
+      - {series: 'kube_job_failed{job="kube-state-metrics", namespace="n", job_name="migrate", condition="true"}', values: '1x90'}
+      - {series: 'kube_cronjob_next_schedule_time{job="kube-state-metrics", namespace="n", cronjob="late"}', values: '0x90'}
+      - {series: 'kube_cronjob_spec_suspend{job="kube-state-metrics", namespace="n", cronjob="late"}', values: '0x90'}
+      - {series: 'kube_cronjob_next_schedule_time{job="kube-state-metrics", namespace="n", cronjob="paused"}', values: '0x90'}
+      - {series: 'kube_cronjob_spec_suspend{job="kube-state-metrics", namespace="n", cronjob="paused"}', values: '1x90'}
+      - {series: 'kube_horizontalpodautoscaler_status_current_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="max"}', values: '10x90'}
+      - {series: 'kube_horizontalpodautoscaler_spec_max_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="max"}', values: '10x90'}
+      - {series: 'kube_horizontalpodautoscaler_spec_min_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="max"}', values: '2x90'}
+      - {series: 'kube_horizontalpodautoscaler_status_current_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="fixed"}', values: '3x90'}
+      - {series: 'kube_horizontalpodautoscaler_spec_max_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="fixed"}', values: '3x90'}
+      - {series: 'kube_horizontalpodautoscaler_spec_min_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="fixed"}', values: '3x90'}
+      - {series: 'kube_horizontalpodautoscaler_status_current_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="ok"}', values: '4x90'}
+      - {series: 'kube_horizontalpodautoscaler_spec_max_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="ok"}', values: '10x90'}
+      - {series: 'kube_horizontalpodautoscaler_spec_min_replicas{job="kube-state-metrics", namespace="n", horizontalpodautoscaler="ok"}', values: '2x90'}
+      - {series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="n", pod="oom", container="c"}', values: '0x80 1x10'}
+      - {series: 'kube_pod_container_status_last_terminated_reason{job="kube-state-metrics", namespace="n", pod="oom", container="c", reason="OOMKilled"}', values: '1x90'}
+      - {series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="n", pod="err", container="c"}', values: '0x80 1x10'}
+      - {series: 'kube_pod_container_status_last_terminated_reason{job="kube-state-metrics", namespace="n", pod="err", container="c", reason="Error"}', values: '1x90'}
+      - {series: 'container_cpu_cfs_throttled_periods_total{job="kubelet", namespace="n", pod="throttled", container="c"}', values: '0+5x90'}
+      - {series: 'container_cpu_cfs_periods_total{job="kubelet", namespace="n", pod="throttled", container="c"}', values: '0+10x90'}
+      - {series: 'container_cpu_cfs_throttled_periods_total{job="kubelet", namespace="n", pod="ok", container="c"}', values: '0+1x90'}
+      - {series: 'container_cpu_cfs_periods_total{job="kubelet", namespace="n", pod="ok", container="c"}', values: '0+10x90'}
+      - {series: 'kube_resourcequota{job="kube-state-metrics", namespace="n", resourcequota="tight", resource="pods", type="used"}', values: '95x90'}
+      - {series: 'kube_resourcequota{job="kube-state-metrics", namespace="n", resourcequota="tight", resource="pods", type="hard"}', values: '100x90'}
+      - {series: 'kube_resourcequota{job="kube-state-metrics", namespace="n", resourcequota="ok", resource="pods", type="used"}', values: '50x90'}
+      - {series: 'kube_resourcequota{job="kube-state-metrics", namespace="n", resourcequota="ok", resource="pods", type="hard"}', values: '100x90'}
+      - {series: 'kube_node_status_condition{job="kube-state-metrics", node="lost", condition="Ready", status="true"}', values: '0x90'}
+      - {series: 'kube_node_spec_unschedulable{job="kube-state-metrics", node="lost"}', values: '0x90'}
+      - {series: 'kube_node_status_condition{job="kube-state-metrics", node="maintenance", condition="Ready", status="true"}', values: '0x90'}
+      - {series: 'kube_node_spec_unschedulable{job="kube-state-metrics", node="maintenance"}', values: '1x90'}
+      - {series: 'kube_node_status_condition{job="kube-state-metrics", node="ok", condition="Ready", status="true"}', values: '1x90'}
+      - {series: 'kube_node_spec_unschedulable{job="kube-state-metrics", node="ok"}', values: '0x90'}
+      - {series: 'kube_node_status_condition{job="kube-state-metrics", node="disk", condition="DiskPressure", status="true"}', values: '1x90'}
+      - {series: 'apiserver_request_total{job="apiserver", code="500"}', values: '0+10x90'}
+      - {series: 'apiserver_request_total{job="apiserver", code="200"}', values: '0+90x90'}
+    promql_expr_test:
+      - expr: count by (alertname, namespace, pod, deployment, statefulset, daemonset, job_name, cronjob, horizontalpodautoscaler, resourcequota, node) (ALERTS{alertstate="firing"})
+        eval_time: 85m
+        exp_samples:
+          - {labels: '{alertname="KubePodCrashLooping", namespace="n", pod="crash"}', value: 1}
+          - {labels: '{alertname="KubeContainerCannotStart", namespace="n", pod="image"}', value: 1}
+          - {labels: '{alertname="KubePodPending", namespace="n", pod="pending"}', value: 1}
+          - {labels: '{alertname="KubeDeploymentUnavailable", namespace="n", deployment="down"}', value: 1}
+          - {labels: '{alertname="KubeDeploymentReplicasMismatch", namespace="n", deployment="down"}', value: 1}
+          - {labels: '{alertname="KubeDeploymentReplicasMismatch", namespace="n", deployment="partial"}', value: 1}
+          - {labels: '{alertname="KubeDeploymentRolloutStuck", namespace="n", deployment="stuck"}', value: 1}
+          - {labels: '{alertname="KubeStatefulSetReplicasMismatch", namespace="n", statefulset="db"}', value: 1}
+          - {labels: '{alertname="KubeDaemonSetNotReady", namespace="n", daemonset="agent"}', value: 1}
+          - {labels: '{alertname="KubeJobFailed", namespace="n", job_name="migrate"}', value: 1}
+          - {labels: '{alertname="KubeCronJobNotScheduled", namespace="n", cronjob="late"}', value: 1}
+          - {labels: '{alertname="KubeHpaMaxedOut", namespace="n", horizontalpodautoscaler="max"}', value: 1}
+          - {labels: '{alertname="KubeContainerOOMKilled", namespace="n", pod="oom"}', value: 1}
+          - {labels: '{alertname="KubeContainerCPUThrottled", namespace="n", pod="throttled"}', value: 1}
+          - {labels: '{alertname="KubeQuotaNearLimit", namespace="n", resourcequota="tight"}', value: 1}
+          - {labels: '{alertname="KubeNodeNotReady", node="lost"}', value: 1}
+          - {labels: '{alertname="KubeNodePressure", node="disk"}', value: 1}
+          - {labels: '{alertname="KubeApiErrorsHigh"}', value: 1}
+
+  - name: persistent volumes
+    interval: 5m
+    input_series:
+      - {series: 'kubelet_volume_stats_available_bytes{job="kubelet", namespace="n", persistentvolumeclaim="full"}', values: '10x100'}
+      - {series: 'kubelet_volume_stats_capacity_bytes{job="kubelet", namespace="n", persistentvolumeclaim="full"}', values: '1000x100'}
+      - {series: 'kubelet_volume_stats_available_bytes{job="kubelet", namespace="n", persistentvolumeclaim="filling"}', values: '200-1x100'}
+      - {series: 'kubelet_volume_stats_capacity_bytes{job="kubelet", namespace="n", persistentvolumeclaim="filling"}', values: '1000x100'}
+      - {series: 'kubelet_volume_stats_available_bytes{job="kubelet", namespace="n", persistentvolumeclaim="stable"}', values: '100x100'}
+      - {series: 'kubelet_volume_stats_capacity_bytes{job="kubelet", namespace="n", persistentvolumeclaim="stable"}', values: '1000x100'}
+    promql_expr_test:
+      - expr: count by (alertname, persistentvolumeclaim) (ALERTS{alertstate="firing"})
+        eval_time: 8h
+        exp_samples:
+          - {labels: '{alertname="KubePersistentVolumeAlmostFull", persistentvolumeclaim="full"}', value: 1}
+          - {labels: '{alertname="KubePersistentVolumeFillingUp", persistentvolumeclaim="filling"}', value: 1}

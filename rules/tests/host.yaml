@@ -1,0 +1,84 @@
+rule_files: [../host.yaml]
+evaluation_interval: 1m
+tests:
+  - name: disks
+    interval: 5m
+    input_series:
+      # filling: 20% left, 1 unit per 5 min: empty in about 11h. Warning only.
+      - {series: 'node_filesystem_size_bytes{job="node", instance="filling", mountpoint="/", fstype="ext4"}', values: '1000x100'}
+      - {series: 'node_filesystem_avail_bytes{job="node", instance="filling", mountpoint="/", fstype="ext4"}', values: '230-1x100'}
+      - {series: 'node_filesystem_readonly{job="node", instance="filling", mountpoint="/", fstype="ext4"}', values: '0x100'}
+      # full: 1% left and stable
+      - {series: 'node_filesystem_size_bytes{job="node", instance="full", mountpoint="/", fstype="ext4"}', values: '1000x100'}
+      - {series: 'node_filesystem_avail_bytes{job="node", instance="full", mountpoint="/", fstype="ext4"}', values: '10x100'}
+      - {series: 'node_filesystem_readonly{job="node", instance="full", mountpoint="/", fstype="ext4"}', values: '0x100'}
+      # stable: 10% left but not shrinking. Must stay silent.
+      - {series: 'node_filesystem_size_bytes{job="node", instance="stable", mountpoint="/", fstype="ext4"}', values: '1000x100'}
+      - {series: 'node_filesystem_avail_bytes{job="node", instance="stable", mountpoint="/", fstype="ext4"}', values: '100x100'}
+      - {series: 'node_filesystem_readonly{job="node", instance="stable", mountpoint="/", fstype="ext4"}', values: '0x100'}
+      # inodes
+      - {series: 'node_filesystem_files{job="node", instance="inodes", mountpoint="/", fstype="ext4"}', values: '1000x100'}
+      - {series: 'node_filesystem_files_free{job="node", instance="inodes", mountpoint="/", fstype="ext4"}', values: '50x100'}
+      - {series: 'node_filesystem_readonly{job="node", instance="inodes", mountpoint="/", fstype="ext4"}', values: '0x100'}
+      # btrfs reports no inodes at all
+      - {series: 'node_filesystem_files{job="node", instance="btrfs", mountpoint="/", fstype="btrfs"}', values: '0x100'}
+      - {series: 'node_filesystem_files_free{job="node", instance="btrfs", mountpoint="/", fstype="btrfs"}', values: '0x100'}
+      - {series: 'node_filesystem_readonly{job="node", instance="btrfs", mountpoint="/", fstype="btrfs"}', values: '0x100'}
+      # one disk turned read-only, one has always been
+      - {series: 'node_filesystem_readonly{job="node", instance="broken", mountpoint="/", fstype="ext4"}', values: '0x50 1x50'}
+      - {series: 'node_filesystem_readonly{job="node", instance="cdrom", mountpoint="/", fstype="iso9660"}', values: '1x100'}
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing"})
+        eval_time: 7h30m
+        exp_samples:
+          - {labels: '{alertname="HostFilesystemFillingUp", instance="filling"}', value: 1}
+          - {labels: '{alertname="HostFilesystemAlmostFull", instance="full"}', value: 1}
+          - {labels: '{alertname="HostInodesRunningOut", instance="inodes"}', value: 1}
+          - {labels: '{alertname="HostFilesystemReadOnly", instance="broken"}', value: 1}
+
+  - name: pressure, CPU, clock, network and systemd
+    interval: 1m
+    input_series:
+      - {series: 'node_memory_MemAvailable_bytes{job="node", instance="bad"}', values: '2x60'}
+      - {series: 'node_memory_MemTotal_bytes{job="node", instance="bad"}', values: '100x60'}
+      - {series: 'node_memory_MemAvailable_bytes{job="node", instance="good"}', values: '40x60'}
+      - {series: 'node_memory_MemTotal_bytes{job="node", instance="good"}', values: '100x60'}
+      - {series: 'node_pressure_memory_stalled_seconds_total{job="node", instance="bad"}', values: '0+12x60'}
+      - {series: 'node_pressure_memory_stalled_seconds_total{job="node", instance="good"}', values: '0+1x60'}
+      - {series: 'node_pressure_io_stalled_seconds_total{job="node", instance="bad"}', values: '0+30x60'}
+      - {series: 'node_pressure_io_stalled_seconds_total{job="node", instance="good"}', values: '0+1x60'}
+      - {series: 'node_vmstat_oom_kill{job="node", instance="bad"}', values: '0x55 1x5'}
+      - {series: 'node_vmstat_oom_kill{job="node", instance="good"}', values: '7x60'}
+      - {series: 'node_pressure_cpu_waiting_seconds_total{job="node", instance="bad"}', values: '0+45x60'}
+      - {series: 'node_pressure_cpu_waiting_seconds_total{job="node", instance="good"}', values: '0+6x60'}
+      - {series: 'node_timex_offset_seconds{job="node", instance="bad"}', values: '-0.2x60'}
+      - {series: 'node_timex_offset_seconds{job="node", instance="good"}', values: '0.001x60'}
+      - {series: 'node_timex_sync_status{job="node", instance="unsynced"}', values: '0x60'}
+      - {series: 'node_timex_maxerror_seconds{job="node", instance="unsynced"}', values: '16x60'}
+      - {series: 'node_network_receive_errs_total{job="node", instance="bad", device="eth0"}', values: '0+60x60'}
+      - {series: 'node_network_receive_packets_total{job="node", instance="bad", device="eth0"}', values: '0+600x60'}
+      - {series: 'node_network_receive_errs_total{job="node", instance="good", device="eth0"}', values: '0x60'}
+      - {series: 'node_network_receive_packets_total{job="node", instance="good", device="eth0"}', values: '0+600x60'}
+      - {series: 'node_nf_conntrack_entries{job="node", instance="bad"}', values: '90x60'}
+      - {series: 'node_nf_conntrack_entries_limit{job="node", instance="bad"}', values: '100x60'}
+      - {series: 'node_systemd_unit_state{job="node", instance="bad", name="app.service", state="failed"}', values: '1x60'}
+      - {series: 'node_systemd_unit_state{job="node", instance="good", name="app.service", state="failed"}', values: '0x60'}
+      - {series: 'node_cpu_seconds_total{job="node", instance="good", cpu="0", mode="idle"}', values: '0+45x60'}
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing"})
+        eval_time: 58m
+        exp_samples:
+          - {labels: '{alertname="HostMemoryLow", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostMemoryPressure", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostDiskStalled", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostOOMKill", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostCPUStarved", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostClockSkew", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostClockSkew", instance="unsynced"}', value: 1}
+          - {labels: '{alertname="HostNetworkErrors", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostConntrackNearLimit", instance="bad"}', value: 1}
+          - {labels: '{alertname="HostSystemdUnitFailed", instance="bad"}', value: 1}
+      - expr: instance:node_cpu_utilisation:ratio_rate5m
+        eval_time: 58m
+        exp_samples:
+          - {labels: 'instance:node_cpu_utilisation:ratio_rate5m{job="node", instance="good"}', value: 0.25}

@@ -1,0 +1,26 @@
+# NGINX. Job: nginx (nginx-prometheus-exporter, reads stub_status)
+#
+# stub_status has no response codes or latencies. Get those from the application,
+# access logs or traces, and alert on them through an SLO.
+groups:
+  - name: nginx
+    rules:
+      - alert: NginxDown
+        expr: nginx_up{job="nginx"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NGINX {{ $labels.instance }} is not responding
+          description: The exporter runs but cannot read stub_status.
+
+      - alert: NginxDroppingConnections
+        expr: |
+          rate(nginx_connections_accepted{job="nginx"}[5m])
+            - rate(nginx_connections_handled{job="nginx"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: NGINX {{ $labels.instance }} drops {{ $value | printf "%.1f" }} connections per second
+          description: A resource limit is reached, usually worker_connections or open files.
